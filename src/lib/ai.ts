@@ -437,6 +437,7 @@ export async function createBriefing(input: {
   notes: Note[];
   todos: Todo[];
   events: CalendarEvent[];
+  aiBriefings?: boolean;
 }) {
   const apiKey = process.env.GEMINI_API_KEY;
   const time = getTimeContext();
@@ -459,7 +460,7 @@ export async function createBriefing(input: {
       : "Drop a note to start building the briefing.",
   ].join(" ");
 
-  const aiBriefingsEnabled = process.env.ASPAR_AI_BRIEFINGS === "true";
+  const aiBriefingsEnabled = Boolean(input.aiBriefings);
 
   if (!apiKey || !aiBriefingsEnabled) {
     return fallback;

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createBriefing } from "@/lib/ai";
+import { getAppSettings } from "@/lib/app-settings";
 import { getGoogleTokens, googleConfigured } from "@/lib/google-calendar";
 import { ensureIndexes, getDb } from "@/lib/mongodb";
 import {
@@ -13,7 +14,7 @@ import type { Dashboard } from "@/lib/types";
 export async function GET() {
   await ensureIndexes();
   const db = await getDb();
-  const [noteDocs, todoDocs, eventDocs, suggestionDocs, googleTokens, appleSettings] =
+  const [noteDocs, todoDocs, eventDocs, suggestionDocs, googleTokens, appleSettings, appSettings] =
     await Promise.all([
       db.collection("notes").find({}).sort({ createdAt: -1 }).limit(8).toArray(),
       db.collection("todos").find({}).sort({ done: 1, createdAt: -1 }).limit(12).toArray(),
@@ -26,6 +27,7 @@ export async function GET() {
         .toArray(),
       getGoogleTokens(),
       db.collection("settings").findOne({ key: "appleCalDav" }),
+      getAppSettings(),
     ]);
 
   const notes = noteDocs.map(serializeNote);
@@ -35,7 +37,12 @@ export async function GET() {
   const nextAppointment = events.find(
     (event) => new Date(event.end) >= new Date(),
   );
-  const briefing = await createBriefing({ notes, todos, events });
+  const briefing = await createBriefing({
+    notes,
+    todos,
+    events,
+    aiBriefings: appSettings.aiBriefings,
+  });
 
   const dashboard: Dashboard = {
     briefing,
@@ -48,8 +55,9 @@ export async function GET() {
       google: googleConfigured() && Boolean(googleTokens),
       apple: Boolean(appleSettings?.value),
       mongodb: true,
-      aiBriefings: process.env.ASPAR_AI_BRIEFINGS === "true",
+      aiBriefings: appSettings.aiBriefings,
     },
+    settings: appSettings,
     nextAppointment,
   };
 

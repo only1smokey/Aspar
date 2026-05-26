@@ -20,6 +20,10 @@ const emptyDashboard: Dashboard = {
     mongodb: false,
     aiBriefings: false,
   },
+  settings: {
+    aiBriefings: false,
+    compactHome: true,
+  },
   suggestedEvents: [],
 };
 
@@ -53,7 +57,8 @@ export default function Home() {
       dashboard.events.find((event) => new Date(event.end) >= new Date()),
     [dashboard.events, dashboard.nextAppointment],
   );
-  const openTodos = dashboard.todos.filter((todo) => !todo.done).slice(0, 5);
+  const openTodos = dashboard.todos.filter((todo) => !todo.done);
+  const compact = dashboard.settings.compactHome;
 
   async function submitNote(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -136,45 +141,45 @@ export default function Home() {
         </div>
       ) : null}
 
-      <section className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
-        <Panel className="min-h-[320px] p-5 sm:p-7">
+      <section className="grid gap-3 lg:grid-cols-[1fr_0.9fr]">
+        <Panel className="p-4 sm:p-5">
           <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-[#d8ff63]">
             Now
           </p>
-          <h1 className="mt-4 max-w-3xl text-5xl font-semibold leading-[0.94] tracking-[-0.06em] sm:text-7xl">
+          <h1 className="mt-3 max-w-3xl text-3xl font-semibold leading-[0.96] tracking-[-0.05em] sm:text-5xl">
             {nextAppointment ? nextAppointment.title : "Clear board"}
           </h1>
-          <p className="mt-5 max-w-2xl text-lg leading-7 text-[#b8c0b0]">
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-[#b8c0b0] sm:text-base">
             {nextAppointment
               ? formatDateTime(nextAppointment.start)
               : "No upcoming appointment stored locally."}
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
+          <div className="mt-5 flex flex-wrap gap-2">
             <Link
               href="/calendar"
-              className="inline-flex h-11 items-center gap-2 bg-[#f5f1e8] px-4 text-sm font-semibold text-[#080908] transition duration-300 hover:bg-white"
+              className="inline-flex h-10 items-center gap-2 bg-[#f5f1e8] px-3 text-sm font-semibold text-[#080908] transition duration-300 hover:bg-white"
             >
               Open calendar
               <ArrowRight size={16} weight="bold" />
             </Link>
             <Link
               href="/notes"
-              className="inline-flex h-11 items-center gap-2 border border-[#30352b] px-4 text-sm text-[#d9dfd1] transition duration-300 hover:border-[#d8ff63]"
+              className="inline-flex h-10 items-center gap-2 border border-[#30352b] px-3 text-sm text-[#d9dfd1] transition duration-300 hover:border-[#d8ff63]"
             >
               Browse memory
             </Link>
           </div>
         </Panel>
 
-        <Panel className="p-5 sm:p-7">
+        <Panel className="p-4 sm:p-5">
           <SectionTitle eyebrow="Aspar brief" title="What matters" />
-          <p className="mt-5 text-lg leading-8 text-[#d9dfd1]">{dashboard.briefing}</p>
-          <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.18em] text-[#697060]">
+          <p className="mt-3 line-clamp-3 text-sm leading-6 text-[#d9dfd1] sm:text-base">{dashboard.briefing}</p>
+          <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.18em] text-[#697060]">
             {dashboard.integrations.aiBriefings
               ? "AI briefing mode"
               : "Local briefing mode"}
           </p>
-          <div className="mt-7 grid grid-cols-3 gap-2">
+          <div className="mt-4 grid grid-cols-3 gap-2">
             <Metric label="Todos" value={dashboard.todos.filter((todo) => !todo.done).length} />
             <Metric label="Notes" value={dashboard.notes.length} />
             <Metric label="Events" value={dashboard.events.length} />
@@ -182,14 +187,14 @@ export default function Home() {
         </Panel>
       </section>
 
-      <section className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
-        <Panel>
+      <section className="grid items-start gap-3 lg:grid-cols-[0.9fr_1.1fr]">
+        <Panel className={`${compact ? "h-[320px] sm:h-[340px]" : "h-[430px]"} overflow-hidden`}>
           <SectionTitle eyebrow="Quick capture" title="Add a note" />
-          <form onSubmit={submitNote} className="mt-5 grid gap-3">
+          <form onSubmit={submitNote} className="mt-4 grid h-[calc(100%-62px)] grid-rows-[1fr_auto_auto] gap-2">
             <textarea
               value={note}
               onChange={(event) => setNote(event.target.value)}
-              className="min-h-32 w-full resize-y border border-[#30352b] bg-[#080908] p-4 text-sm leading-6 text-[#f5f1e8] outline-none placeholder:text-[#697060] focus:border-[#d8ff63]"
+              className="h-full min-h-0 w-full resize-none overflow-y-auto border border-[#30352b] bg-[#080908] p-3 text-sm leading-6 text-[#f5f1e8] outline-none placeholder:text-[#697060] focus:border-[#d8ff63]"
               placeholder="Write naturally. Dates like tomorrow or Friday are understood."
             />
             <PrimaryButton disabled={busy} className="w-full sm:w-max">
@@ -204,9 +209,17 @@ export default function Home() {
           </form>
         </Panel>
 
-        <Panel>
-          <SectionTitle eyebrow="Next actions" title="Open todos" />
-          <form onSubmit={submitTodo} className="mt-5 flex gap-2">
+        <Panel className={`${compact ? "h-[360px] sm:h-[390px]" : "h-[520px]"} overflow-hidden`}>
+          <SectionTitle
+            eyebrow="Next actions"
+            title="Open todos"
+            action={
+              <span className="bg-[#1b2114] px-2 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[#d8ff63]">
+                {openTodos.length} open
+              </span>
+            }
+          />
+          <form onSubmit={submitTodo} className="mt-4 flex gap-2">
             <TextInput
               value={todoTitle}
               onChange={(event) => setTodoTitle(event.target.value)}
@@ -217,10 +230,14 @@ export default function Home() {
               <Plus size={17} weight="bold" />
             </PrimaryButton>
           </form>
-          <div className="mt-4 divide-y divide-[#252a22]">
+          <div className={`${compact ? "h-[220px] sm:h-[245px]" : "h-[375px]"} mt-3 overflow-y-auto pr-1`}>
             {openTodos.length ? (
-              openTodos.map((todo) => (
-                <div key={todo.id} className="flex items-start gap-3 py-3">
+              <div className="grid gap-2">
+                {openTodos.map((todo) => (
+                <div
+                  key={todo.id}
+                  className="grid grid-cols-[auto_1fr_auto] items-start gap-2 border border-[#252a22] bg-[#080908] p-2.5"
+                >
                   <button
                     onClick={() => toggleTodo(todo)}
                     className="mt-0.5 text-[#d8ff63]"
@@ -240,7 +257,8 @@ export default function Home() {
                     <Trash size={15} />
                   </GhostButton>
                 </div>
-              ))
+                ))}
+              </div>
             ) : (
               <EmptyState>No open todos.</EmptyState>
             )}
@@ -249,9 +267,18 @@ export default function Home() {
       </section>
 
       {dashboard.suggestedEvents.length ? (
-        <Panel>
-          <SectionTitle eyebrow="Review" title="Calendar suggestions" />
-          <div className="mt-5 grid gap-3 md:grid-cols-2">
+        <Panel className="max-h-[360px] overflow-hidden">
+          <SectionTitle
+            eyebrow="Review"
+            title="Calendar suggestions"
+            action={
+              <span className="bg-[#1b2114] px-2 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[#d8ff63]">
+                {dashboard.suggestedEvents.length} pending
+              </span>
+            }
+          />
+          <div className="mt-4 max-h-[260px] overflow-y-auto pr-1">
+            <div className="grid gap-3 md:grid-cols-2">
             {dashboard.suggestedEvents.map((event) => (
               <div key={event.id} className="border border-[#252a22] bg-[#080908] p-4">
                 <p className="text-sm font-semibold text-[#f5f1e8]">{event.title}</p>
@@ -270,6 +297,7 @@ export default function Home() {
                 </div>
               </div>
             ))}
+            </div>
           </div>
         </Panel>
       ) : null}

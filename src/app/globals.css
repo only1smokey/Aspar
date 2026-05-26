@@ -51,3 +51,21 @@ textarea,
 input {
   border-radius: 0;
 }
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #3a4234 #080908;
+}
+
+*::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: #080908;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #3a4234;
+}

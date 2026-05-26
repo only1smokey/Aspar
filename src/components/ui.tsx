@@ -8,7 +8,7 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={`border border-[#252a22] bg-[#0d0f0b] p-4 ${className}`}>
+    <section className={`border border-[#252a22] bg-[#0d0f0b] p-3 sm:p-4 ${className}`}>
       {children}
     </section>
   );
@@ -31,7 +31,7 @@ export function SectionTitle({
             {eyebrow}
           </p>
         ) : null}
-        <h2 className="mt-1 text-2xl font-semibold tracking-[-0.04em] text-[#f5f1e8]">
+        <h2 className="mt-1 text-xl font-semibold tracking-[-0.04em] text-[#f5f1e8] sm:text-2xl">
           {title}
         </h2>
       </div>

@@ -72,5 +72,9 @@ export type Dashboard = {
     mongodb: boolean;
     aiBriefings: boolean;
   };
+  settings: {
+    aiBriefings: boolean;
+    compactHome: boolean;
+  };
   nextAppointment?: CalendarEvent;
 };
