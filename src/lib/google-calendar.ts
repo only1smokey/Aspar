@@ -57,6 +57,11 @@ export async function getGoogleTokens(): Promise<GoogleTokens | null> {
   return (doc?.value as GoogleTokens | undefined) ?? null;
 }
 
+export async function deleteGoogleTokens() {
+  const db = await getDb();
+  await db.collection("settings").deleteOne({ key: TOKEN_KEY });
+}
+
 export async function exchangeGoogleCode(code: string) {
   const redirectUri =
     process.env.GOOGLE_REDIRECT_URI ??

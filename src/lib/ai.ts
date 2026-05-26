@@ -191,14 +191,14 @@ function inferLocalEvent(text: string) {
   };
 }
 
-function cacheKey(prefix: string, payload: unknown) {
+export function cacheKey(prefix: string, payload: unknown) {
   return `${prefix}:${crypto
     .createHash("sha256")
     .update(JSON.stringify(payload))
     .digest("hex")}`;
 }
 
-async function getCached<T>(key: string): Promise<T | null> {
+export async function getCached<T>(key: string): Promise<T | null> {
   const db = await getDb();
   const cached = await db.collection("aiCache").findOne({
     key,
@@ -208,7 +208,7 @@ async function getCached<T>(key: string): Promise<T | null> {
   return (cached?.value as T | undefined) ?? null;
 }
 
-async function setCached(key: string, value: unknown, ttlMs: number) {
+export async function setCached(key: string, value: unknown, ttlMs: number) {
   const db = await getDb();
   await db.collection("aiCache").updateOne(
     { key },
@@ -263,18 +263,20 @@ async function recordModelUse(model: string, kind: string, ok: boolean) {
   );
 }
 
-async function callGemini({
+export async function callGemini({
   kind,
   seed,
   contents,
   responseJson,
   temperature,
+  maxOutputTokens,
 }: {
   kind: string;
   seed: string;
   contents: string;
   responseJson?: boolean;
   temperature: number;
+  maxOutputTokens?: number;
 }): Promise<GeminiResult> {
   const apiKey = process.env.GEMINI_API_KEY;
 
@@ -302,6 +304,7 @@ async function callGemini({
           generationConfig: {
             ...(responseJson ? { responseMimeType: "application/json" } : {}),
             temperature,
+            ...(maxOutputTokens ? { maxOutputTokens } : {}),
           },
         }),
       });
@@ -318,7 +321,10 @@ async function callGemini({
       }
 
       const payload = await response.json();
-      const text = payload?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+      const parts = payload?.candidates?.[0]?.content?.parts;
+      const text = Array.isArray(parts)
+        ? parts.map((part) => part?.text ?? "").join("")
+        : "";
       await recordModelUse(model, kind, true);
       return { text, model };
     } catch (error) {
@@ -438,6 +444,10 @@ export async function createBriefing(input: {
   todos: Todo[];
   events: CalendarEvent[];
   aiBriefings?: boolean;
+  fitnessSignals?: Array<{ todo: string; signal: string }>;
+  aiTone?: "direct" | "coach" | "analyst";
+  briefingStyle?: "fast" | "calm" | "detailed";
+  briefingRefreshMinutes?: number;
 }) {
   const apiKey = process.env.GEMINI_API_KEY;
   const time = getTimeContext();
@@ -458,7 +468,10 @@ export async function createBriefing(input: {
     input.notes[0]?.summary
       ? `Latest note: ${input.notes[0].summary}`
       : "Drop a note to start building the briefing.",
-  ].join(" ");
+    input.fitnessSignals?.[0]
+      ? `Fitness context: ${input.fitnessSignals[0].signal}`
+      : "",
+  ].filter(Boolean).join(" ");
 
   const aiBriefingsEnabled = Boolean(input.aiBriefings);
 
@@ -466,8 +479,16 @@ export async function createBriefing(input: {
     return fallback;
   }
 
+  const refreshMinutes = Math.min(
+    Math.max(input.briefingRefreshMinutes ?? 30, 5),
+    240,
+  );
   const compactInput = {
-    now: time,
+    now: {
+      localDate: time.localDate,
+      timezone: time.timezone,
+      refreshBucket: Math.floor(Date.now() / (refreshMinutes * 60_000)),
+    },
     notes: input.notes.slice(0, 5).map((note) => ({
       title: note.title,
       summary: note.summary,
@@ -484,6 +505,9 @@ export async function createBriefing(input: {
       end: event.end,
       source: event.source,
     })),
+    fitnessSignals: input.fitnessSignals?.slice(0, 3) ?? [],
+    tone: input.aiTone ?? "direct",
+    style: input.briefingStyle ?? "fast",
   };
   const key = cacheKey("briefing", compactInput);
   const cached = await getCached<string>(key);
@@ -497,15 +521,23 @@ export async function createBriefing(input: {
       kind: "briefing",
       seed: JSON.stringify(compactInput),
       temperature: 0.25,
+      maxOutputTokens: 220,
       contents: `You are Aspar, a calm private planning assistant named after Asparuh. Today is ${time.localDate}, local time ${time.localTime}, timezone ${time.timezone}.
 
-Write a concise command briefing in 3 sentences. Mention the next appointment by time if one exists, urgent dated todos, and the strongest theme from recent notes. Do not say "Jarvis"; your name is Aspar.
+Tone setting: ${input.aiTone ?? "direct"}.
+Briefing style setting: ${input.briefingStyle ?? "fast"}.
+
+Write a fast-scan briefing in 3 short sentences. Use plain words. Keep each sentence under 18 words. Mention the next appointment by time if one exists, urgent dated todos, useful fitness context when present, and the strongest theme from recent notes. Do not say "Jarvis"; your name is Aspar.
 
 Data:
 ${JSON.stringify(compactInput)}`,
     });
     const briefing = text.trim() || fallback;
-    await setCached(key, briefing, 1000 * 60 * 5);
+    await setCached(
+      key,
+      briefing,
+      1000 * 60 * refreshMinutes,
+    );
     return briefing;
   } catch {
     return fallback;

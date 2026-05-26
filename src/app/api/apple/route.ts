@@ -37,3 +37,19 @@ export async function POST(request: Request) {
     return handleRouteError(error);
   }
 }
+
+export async function DELETE(request: Request) {
+  const blocked = guardMutation(request, { key: "apple:delete", limit: 20 });
+
+  if (blocked) {
+    return blocked;
+  }
+
+  try {
+    const db = await getDb();
+    await db.collection("settings").deleteOne({ key: "appleCalDav" });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return handleRouteError(error);
+  }
+}

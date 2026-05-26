@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createBriefing } from "@/lib/ai";
 import { getAppSettings } from "@/lib/app-settings";
 import { getGoogleTokens, googleConfigured } from "@/lib/google-calendar";
-import { hevyConfigured } from "@/lib/hevy";
+import { getFitnessSignalsForTodos, hevyConfigured } from "@/lib/hevy";
 import { ensureIndexes, getDb } from "@/lib/mongodb";
 import {
   serializeEvent,
@@ -38,11 +38,18 @@ export async function GET() {
   const nextAppointment = events.find(
     (event) => new Date(event.end) >= new Date(),
   );
+  const fitnessSignals = appSettings.includeFitnessInBriefings
+    ? await getFitnessSignalsForTodos(todos)
+    : [];
   const briefing = await createBriefing({
     notes,
     todos,
     events,
     aiBriefings: appSettings.aiBriefings,
+    fitnessSignals,
+    aiTone: appSettings.aiTone,
+    briefingStyle: appSettings.briefingStyle,
+    briefingRefreshMinutes: appSettings.briefingRefreshMinutes,
   });
 
   const dashboard: Dashboard = {

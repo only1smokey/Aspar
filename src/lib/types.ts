@@ -76,6 +76,13 @@ export type Dashboard = {
   settings: {
     aiBriefings: boolean;
     compactHome: boolean;
+    aiTone: "direct" | "coach" | "analyst";
+    aiAnswerLength: "short" | "balanced" | "detailed";
+    briefingStyle: "fast" | "calm" | "detailed";
+    briefingRefreshMinutes: number;
+    includeFitnessInBriefings: boolean;
+    cacheAiResponses: boolean;
+    savedMongoUri?: string;
   };
   nextAppointment?: CalendarEvent;
 };

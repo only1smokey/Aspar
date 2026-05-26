@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { ArrowRight, CalendarPlus, CheckCircle, Circle, Plus, Sparkle, Trash, X } from "@phosphor-icons/react";
+import { CalendarPlus, CheckCircle, Circle, Plus, Sparkle, Trash, X } from "@phosphor-icons/react";
 import { AppShell } from "@/components/app-shell";
 import { formatDateTime } from "@/components/format";
 import { EmptyState, GhostButton, Panel, PrimaryButton, SectionTitle, TextInput, WorkStatus } from "@/components/ui";
@@ -24,6 +24,12 @@ const emptyDashboard: Dashboard = {
   settings: {
     aiBriefings: false,
     compactHome: true,
+    aiTone: "direct",
+    aiAnswerLength: "short",
+    briefingStyle: "fast",
+    briefingRefreshMinutes: 30,
+    includeFitnessInBriefings: true,
+    cacheAiResponses: true,
   },
   suggestedEvents: [],
 };
@@ -59,7 +65,7 @@ export default function Home() {
     [dashboard.events, dashboard.nextAppointment],
   );
   const openTodos = dashboard.todos.filter((todo) => !todo.done);
-  const compact = dashboard.settings.compactHome;
+  const compact = dashboard.settings?.compactHome ?? true;
 
   async function submitNote(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -142,44 +148,43 @@ export default function Home() {
         </div>
       ) : null}
 
-      <section className="grid gap-3 lg:grid-cols-[1fr_0.9fr]">
+      <section>
         <Panel className="p-4 sm:p-5">
-          <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-[#d8ff63]">
-            Now
-          </p>
-          <h1 className="mt-3 max-w-3xl text-3xl font-semibold leading-[0.96] tracking-[-0.05em] sm:text-5xl">
-            {nextAppointment ? nextAppointment.title : "Clear board"}
-          </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-[#b8c0b0] sm:text-base">
-            {nextAppointment
-              ? formatDateTime(nextAppointment.start)
-              : "No upcoming appointment stored locally."}
-          </p>
-          <div className="mt-5 flex flex-wrap gap-2">
-            <Link
-              href="/calendar"
-              className="inline-flex h-10 items-center gap-2 bg-[#f5f1e8] px-3 text-sm font-semibold text-[#080908] transition duration-300 hover:bg-white"
-            >
-              Open calendar
-              <ArrowRight size={16} weight="bold" />
-            </Link>
-            <Link
-              href="/notes"
-              className="inline-flex h-10 items-center gap-2 border border-[#30352b] px-3 text-sm text-[#d9dfd1] transition duration-300 hover:border-[#d8ff63]"
-            >
-              Browse memory
-            </Link>
+          <SectionTitle
+            eyebrow="Aspar brief"
+            title={nextAppointment ? nextAppointment.title : "What matters"}
+            action={
+              <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#697060]">
+                {dashboard.integrations.aiBriefings ? "AI" : "Local"}
+              </span>
+            }
+          />
+          <div className="mt-3 grid gap-3 lg:grid-cols-[1fr_auto] lg:items-end">
+            <div className="min-w-0">
+              <p className="line-clamp-3 text-sm leading-6 text-[#d9dfd1] sm:text-base">
+                {dashboard.briefing}
+              </p>
+              <p className="mt-2 text-xs leading-5 text-[#8d9385]">
+                {nextAppointment
+                  ? `Next: ${formatDateTime(nextAppointment.start)}`
+                  : "No upcoming appointment stored locally."}
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Link
+                href="/calendar"
+                className="inline-flex h-10 items-center gap-2 bg-[#f5f1e8] px-3 text-sm font-semibold text-[#080908] transition duration-300 hover:bg-white"
+              >
+                Calendar
+              </Link>
+              <Link
+                href="/notes"
+                className="inline-flex h-10 items-center gap-2 border border-[#30352b] px-3 text-sm text-[#d9dfd1] transition duration-300 hover:border-[#d8ff63]"
+              >
+                Notes
+              </Link>
+            </div>
           </div>
-        </Panel>
-
-        <Panel className="p-4 sm:p-5">
-          <SectionTitle eyebrow="Aspar brief" title="What matters" />
-          <p className="mt-3 line-clamp-3 text-sm leading-6 text-[#d9dfd1] sm:text-base">{dashboard.briefing}</p>
-          <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.18em] text-[#697060]">
-            {dashboard.integrations.aiBriefings
-              ? "AI briefing mode"
-              : "Local briefing mode"}
-          </p>
           <div className="mt-4 grid grid-cols-3 gap-2">
             <Metric label="Todos" value={dashboard.todos.filter((todo) => !todo.done).length} />
             <Metric label="Notes" value={dashboard.notes.length} />

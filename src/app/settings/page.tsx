@@ -2,15 +2,29 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { Barbell, CalendarBlank, CheckCircle, Database, Sparkle } from "@phosphor-icons/react";
+import {
+  Barbell,
+  Brain,
+  CalendarBlank,
+  CheckCircle,
+  Database,
+  GearSix,
+  LinkBreak,
+  Sparkle,
+} from "@phosphor-icons/react";
 import { AppShell } from "@/components/app-shell";
-import { Panel, PrimaryButton, SectionTitle, TextInput, WorkStatus } from "@/components/ui";
+import {
+  GhostButton,
+  Panel,
+  PrimaryButton,
+  SectionTitle,
+  TextInput,
+  WorkStatus,
+} from "@/components/ui";
 import type { Dashboard } from "@/lib/types";
 
-type Settings = {
-  aiBriefings: boolean;
-  compactHome: boolean;
-};
+type Settings = Dashboard["settings"];
+type Tab = "ai" | "connections" | "calendar" | "system";
 
 const emptyIntegrations = {
   gemini: false,
@@ -24,11 +38,19 @@ const emptyIntegrations = {
 const defaultSettings: Settings = {
   aiBriefings: false,
   compactHome: true,
+  aiTone: "direct",
+  aiAnswerLength: "short",
+  briefingStyle: "fast",
+  briefingRefreshMinutes: 30,
+  includeFitnessInBriefings: true,
+  cacheAiResponses: true,
 };
 
 export default function SettingsPage() {
+  const [activeTab, setActiveTab] = useState<Tab>("ai");
   const [integrations, setIntegrations] = useState(emptyIntegrations);
-  const [settings, setSettings] = useState(defaultSettings);
+  const [settings, setSettings] = useState<Settings>(defaultSettings);
+  const [mongoUri, setMongoUri] = useState("");
   const [appleUrl, setAppleUrl] = useState("https://caldav.icloud.com");
   const [appleUsername, setAppleUsername] = useState("");
   const [applePassword, setApplePassword] = useState("");
@@ -39,7 +61,8 @@ export default function SettingsPage() {
     if (response.ok) {
       const dashboard = (await response.json()) as Dashboard;
       setIntegrations(dashboard.integrations);
-      setSettings(dashboard.settings);
+      setSettings({ ...defaultSettings, ...dashboard.settings });
+      setMongoUri(dashboard.settings.savedMongoUri ?? "");
     }
   }
 
@@ -59,7 +82,8 @@ export default function SettingsPage() {
     });
 
     if (response.ok) {
-      setSettings(await response.json());
+      const saved = await response.json();
+      setSettings({ ...defaultSettings, ...saved });
       setSaving("Saved");
     } else {
       setSaving("Save failed");
@@ -69,9 +93,14 @@ export default function SettingsPage() {
     window.setTimeout(() => setSaving(""), 900);
   }
 
+  async function submitMongo(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await updateSetting({ savedMongoUri: mongoUri.trim() || undefined });
+  }
+
   async function submitApple(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSaving("Saving Apple settings");
+    setSaving("Saving Apple");
     await fetch("/api/apple", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -87,91 +116,293 @@ export default function SettingsPage() {
     window.setTimeout(() => setSaving(""), 900);
   }
 
+  async function unlinkGoogle() {
+    setSaving("Unlinking Google");
+    await fetch("/api/google/connect", { method: "DELETE" });
+    await loadSettings();
+    setSaving("Google unlinked");
+    window.setTimeout(() => setSaving(""), 900);
+  }
+
+  async function unlinkApple() {
+    setSaving("Unlinking Apple");
+    await fetch("/api/apple", { method: "DELETE" });
+    await loadSettings();
+    setSaving("Apple unlinked");
+    window.setTimeout(() => setSaving(""), 900);
+  }
+
   return (
     <AppShell>
-      <section className="grid gap-3 lg:grid-cols-[0.9fr_1.1fr]">
+      <section className="grid gap-3 lg:grid-cols-[0.72fr_1.28fr]">
         <Panel>
-          <SectionTitle eyebrow="System" title="Live controls" />
-          <div className="mt-4 grid gap-2">
-            <ToggleRow
-              title="AI briefings"
-              description="Uses Gemini for the dashboard summary. Leave off to save quota."
-              active={settings.aiBriefings}
-              onChange={() => updateSetting({ aiBriefings: !settings.aiBriefings })}
-            />
-            <ToggleRow
-              title="Compact home"
-              description="Keeps dashboard cards short with internal scrolling."
-              active={settings.compactHome}
-              onChange={() => updateSetting({ compactHome: !settings.compactHome })}
+          <SectionTitle eyebrow="Settings" title="Control center" />
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-1">
+            <TabButton active={activeTab === "ai"} onClick={() => setActiveTab("ai")}>
+              <Brain size={17} />
+              AI
+            </TabButton>
+            <TabButton
+              active={activeTab === "connections"}
+              onClick={() => setActiveTab("connections")}
+            >
+              <Database size={17} />
+              Links
+            </TabButton>
+            <TabButton
+              active={activeTab === "calendar"}
+              onClick={() => setActiveTab("calendar")}
+            >
+              <CalendarBlank size={17} />
+              Calendar
+            </TabButton>
+            <TabButton
+              active={activeTab === "system"}
+              onClick={() => setActiveTab("system")}
+            >
+              <GearSix size={17} />
+              System
+            </TabButton>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <Status label="MongoDB" active={integrations.mongodb} icon={<Database size={18} />} />
+            <Status label="Gemini" active={integrations.gemini} icon={<Sparkle size={18} />} />
+            <Status label="Hevy" active={integrations.hevy} icon={<Barbell size={18} />} />
+            <Status
+              label="Google"
+              active={integrations.google}
+              icon={<CalendarBlank size={18} />}
             />
           </div>
           <WorkStatus active={Boolean(saving)} label={saving} />
         </Panel>
 
-        <Panel>
-          <SectionTitle eyebrow="Connections" title="Status" />
-          <div className="mt-4 grid gap-2 sm:grid-cols-2">
-            <Status label="MongoDB" active={integrations.mongodb} icon={<Database size={18} />} />
-            <Status label="Gemini key" active={integrations.gemini} icon={<Sparkle size={18} />} />
-            <Status label="Hevy API" active={integrations.hevy} icon={<Barbell size={18} />} />
-            <Status label="Google Calendar" active={integrations.google} icon={<CalendarBlank size={18} />} />
-            <Status label="Apple CalDAV" active={integrations.apple} icon={<CheckCircle size={18} />} />
-          </div>
-        </Panel>
+        {activeTab === "ai" ? (
+          <Panel>
+            <SectionTitle eyebrow="AI behavior" title="Replies and briefings" />
+            <div className="mt-4 grid gap-2">
+              <ToggleRow
+                title="AI briefings"
+                description="Use Gemini for the Now summary."
+                active={settings.aiBriefings}
+                onChange={() => updateSetting({ aiBriefings: !settings.aiBriefings })}
+              />
+              <ToggleRow
+                title="Fitness context"
+                description="Let fitness todos use synced Hevy signals."
+                active={settings.includeFitnessInBriefings}
+                onChange={() =>
+                  updateSetting({
+                    includeFitnessInBriefings: !settings.includeFitnessInBriefings,
+                  })
+                }
+              />
+              <ToggleRow
+                title="Cache AI answers"
+                description="Reuse answers until source data changes."
+                active={settings.cacheAiResponses}
+                onChange={() => updateSetting({ cacheAiResponses: !settings.cacheAiResponses })}
+              />
+            </div>
+            <div className="mt-4 grid gap-3 md:grid-cols-3">
+              <SelectField
+                label="Tone"
+                value={settings.aiTone}
+                onChange={(value) =>
+                  updateSetting({ aiTone: value as Settings["aiTone"] })
+                }
+                options={[
+                  ["direct", "Direct"],
+                  ["coach", "Coach"],
+                  ["analyst", "Analyst"],
+                ]}
+              />
+              <SelectField
+                label="Answer length"
+                value={settings.aiAnswerLength}
+                onChange={(value) =>
+                  updateSetting({
+                    aiAnswerLength: value as Settings["aiAnswerLength"],
+                  })
+                }
+                options={[
+                  ["short", "Short"],
+                  ["balanced", "Balanced"],
+                  ["detailed", "Detailed"],
+                ]}
+              />
+              <SelectField
+                label="Briefing style"
+                value={settings.briefingStyle}
+                onChange={(value) =>
+                  updateSetting({
+                    briefingStyle: value as Settings["briefingStyle"],
+                  })
+                }
+                options={[
+                  ["fast", "Fast"],
+                  ["calm", "Calm"],
+                  ["detailed", "Detailed"],
+                ]}
+              />
+            </div>
+            <label className="mt-4 grid gap-2">
+              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#697060]">
+                Briefing refresh minutes
+              </span>
+              <input
+                type="number"
+                min={5}
+                max={240}
+                value={settings.briefingRefreshMinutes}
+                onChange={(event) =>
+                  updateSetting({
+                    briefingRefreshMinutes: Number(event.target.value),
+                  })
+                }
+                className="h-11 border border-[#30352b] bg-[#080908] px-3 text-sm text-[#f5f1e8] outline-none focus:border-[#d8ff63]"
+              />
+            </label>
+          </Panel>
+        ) : null}
 
-        <Panel>
-          <SectionTitle eyebrow="Google" title="Calendar sync" />
-          {integrations.google ? (
-            <div className="mt-4 flex items-center gap-3 border border-[#252a22] bg-[#080908] p-3 text-sm text-[#d9dfd1]">
-              <CheckCircle size={20} weight="fill" className="text-[#d8ff63]" />
-              Connected. Accepted suggestions and new events sync to Google.
+        {activeTab === "connections" ? (
+          <Panel>
+            <SectionTitle eyebrow="Connections" title="Manage links" />
+            <div className="mt-4 grid gap-3">
+              <ConnectionRow
+                title="Google Calendar"
+                active={integrations.google}
+                icon={<CalendarBlank size={19} />}
+                action={
+                  integrations.google ? (
+                    <GhostButton onClick={unlinkGoogle}>
+                      <LinkBreak size={16} />
+                      Unlink
+                    </GhostButton>
+                  ) : (
+                    <a
+                      href="/api/google/connect"
+                      className="inline-flex h-10 items-center gap-2 bg-[#f5f1e8] px-3 text-sm font-semibold text-[#080908] transition duration-300 hover:bg-white"
+                    >
+                      <CalendarBlank size={17} weight="bold" />
+                      Link
+                    </a>
+                  )
+                }
+              />
+              <ConnectionRow
+                title="Hevy API"
+                active={integrations.hevy}
+                icon={<Barbell size={19} />}
+                detail="Edit HEVY_API_KEY in .env.local."
+              />
+              <ConnectionRow
+                title="Gemini"
+                active={integrations.gemini}
+                icon={<Sparkle size={19} />}
+                detail="Edit GEMINI_API_KEY in .env.local."
+              />
             </div>
-          ) : (
-            <a
-              href="/api/google/connect"
-              className="mt-4 inline-flex h-10 items-center gap-2 bg-[#f5f1e8] px-3 text-sm font-semibold text-[#080908] transition duration-300 hover:bg-white"
-            >
-              <CalendarBlank size={17} weight="bold" />
-              Connect Google
-            </a>
-          )}
-        </Panel>
+          </Panel>
+        ) : null}
 
-        <Panel>
-          <SectionTitle eyebrow="Hevy" title="Webhook" />
-          <div className="mt-4 grid gap-2 text-sm text-[#d9dfd1]">
-            <div className="border border-[#252a22] bg-[#080908] p-3">
-              <p className="text-xs uppercase tracking-[0.14em] text-[#697060]">URL</p>
-              <code className="mt-2 block break-all text-[#d8ff63]">
-                http://localhost:3000/api/hevy/webhook
-              </code>
-            </div>
-            <div className="border border-[#252a22] bg-[#080908] p-3">
-              <p className="text-xs uppercase tracking-[0.14em] text-[#697060]">Authorization header</p>
-              <code className="mt-2 block break-all text-[#d8ff63]">
-                Bearer your HEVY_WEBHOOK_TOKEN
-              </code>
-            </div>
-            <p className="text-xs leading-5 text-[#8d9385]">
-              For a public Hevy webhook, expose this local app with a tunnel and use that HTTPS URL.
-            </p>
-          </div>
-        </Panel>
+        {activeTab === "calendar" ? (
+          <Panel>
+            <SectionTitle eyebrow="Calendar" title="Apple CalDAV" />
+            {integrations.apple ? (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border border-[#252a22] bg-[#080908] p-3">
+                <span className="flex items-center gap-2 text-sm text-[#d9dfd1]">
+                  <CheckCircle size={20} weight="fill" className="text-[#d8ff63]" />
+                  Apple saved
+                </span>
+                <GhostButton onClick={unlinkApple}>
+                  <LinkBreak size={16} />
+                  Unlink
+                </GhostButton>
+              </div>
+            ) : null}
+            <form onSubmit={submitApple} className="mt-4 grid gap-2">
+              <TextInput
+                value={appleUrl}
+                onChange={(event) => setAppleUrl(event.target.value)}
+                aria-label="Apple CalDAV server"
+              />
+              <TextInput
+                value={appleUsername}
+                onChange={(event) => setAppleUsername(event.target.value)}
+                placeholder="Apple ID email"
+                aria-label="Apple ID email"
+              />
+              <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+                <TextInput
+                  type="password"
+                  value={applePassword}
+                  onChange={(event) => setApplePassword(event.target.value)}
+                  placeholder="App-specific password"
+                  aria-label="Apple app password"
+                />
+                <PrimaryButton>Save</PrimaryButton>
+              </div>
+            </form>
+          </Panel>
+        ) : null}
 
-        <Panel>
-          <SectionTitle eyebrow="Apple" title="CalDAV" />
-          <form onSubmit={submitApple} className="mt-4 grid gap-2">
-            <TextInput value={appleUrl} onChange={(event) => setAppleUrl(event.target.value)} aria-label="Apple CalDAV server" />
-            <TextInput value={appleUsername} onChange={(event) => setAppleUsername(event.target.value)} placeholder="Apple ID email" aria-label="Apple ID email" />
-            <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-              <TextInput type="password" value={applePassword} onChange={(event) => setApplePassword(event.target.value)} placeholder="App-specific password" aria-label="Apple app password" />
-              <PrimaryButton>Save</PrimaryButton>
+        {activeTab === "system" ? (
+          <Panel>
+            <SectionTitle eyebrow="System" title="Layout and data" />
+            <div className="mt-4 grid gap-2">
+              <ToggleRow
+                title="Compact home"
+                description="Short dashboard panels with internal scrolling."
+                active={settings.compactHome}
+                onChange={() => updateSetting({ compactHome: !settings.compactHome })}
+              />
             </div>
-          </form>
-        </Panel>
+            <form onSubmit={submitMongo} className="mt-4 grid gap-2">
+              <label className="grid gap-2">
+                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#697060]">
+                  MongoDB URI
+                </span>
+                <textarea
+                  value={mongoUri}
+                  onChange={(event) => setMongoUri(event.target.value)}
+                  className="min-h-24 resize-none border border-[#30352b] bg-[#080908] p-3 text-sm leading-6 text-[#f5f1e8] outline-none placeholder:text-[#697060] focus:border-[#d8ff63]"
+                  placeholder="mongodb://127.0.0.1:27017/planner"
+                />
+              </label>
+              <PrimaryButton className="w-full sm:w-max">Save Mongo URI</PrimaryButton>
+              <p className="text-xs leading-5 text-[#8d9385]">
+                Active runtime still uses MONGODB_URI from the app environment.
+              </p>
+            </form>
+          </Panel>
+        ) : null}
       </section>
     </AppShell>
+  );
+}
+
+function TabButton({
+  children,
+  active,
+  onClick,
+}: {
+  children: ReactNode;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`inline-flex h-11 items-center justify-center gap-2 border px-3 text-sm transition duration-300 ${
+        active
+          ? "border-[#d8ff63] bg-[#1b2114] text-[#f5f1e8]"
+          : "border-[#252a22] bg-[#080908] text-[#8d9385] hover:border-[#3a4234] hover:text-[#f5f1e8]"
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -210,6 +441,68 @@ function ToggleRow({
   );
 }
 
+function SelectField({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: Array<[string, string]>;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="grid gap-2">
+      <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#697060]">
+        {label}
+      </span>
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-11 border border-[#30352b] bg-[#080908] px-3 text-sm text-[#f5f1e8] outline-none focus:border-[#d8ff63]"
+      >
+        {options.map(([optionValue, optionLabel]) => (
+          <option key={optionValue} value={optionValue}>
+            {optionLabel}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function ConnectionRow({
+  title,
+  active,
+  icon,
+  detail,
+  action,
+}: {
+  title: string;
+  active: boolean;
+  icon: ReactNode;
+  detail?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="grid gap-3 border border-[#252a22] bg-[#080908] p-3 sm:grid-cols-[1fr_auto] sm:items-center">
+      <div className="flex min-w-0 items-start gap-3">
+        <span className={active ? "mt-0.5 text-[#d8ff63]" : "mt-0.5 text-[#697060]"}>
+          {icon}
+        </span>
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold text-[#f5f1e8]">{title}</span>
+          <span className="mt-1 block text-xs leading-5 text-[#8d9385]">
+            {detail ?? (active ? "Connected" : "Not connected")}
+          </span>
+        </span>
+      </div>
+      {action}
+    </div>
+  );
+}
+
 function Status({
   label,
   active,
@@ -220,12 +513,16 @@ function Status({
   icon: ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 border border-[#252a22] bg-[#080908] p-3">
-      <span className="flex min-w-0 items-center gap-2 text-sm text-[#d9dfd1]">
+    <div className="flex items-center justify-between gap-2 border border-[#252a22] bg-[#080908] p-2.5">
+      <span className="flex min-w-0 items-center gap-2 text-xs text-[#d9dfd1]">
         <span className={active ? "text-[#d8ff63]" : "text-[#697060]"}>{icon}</span>
         <span className="truncate">{label}</span>
       </span>
-      <span className={`font-mono text-[10px] uppercase tracking-[0.16em] ${active ? "text-[#d8ff63]" : "text-[#697060]"}`}>
+      <span
+        className={`font-mono text-[9px] uppercase tracking-[0.14em] ${
+          active ? "text-[#d8ff63]" : "text-[#697060]"
+        }`}
+      >
         {active ? "on" : "off"}
       </span>
     </div>

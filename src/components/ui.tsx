@@ -102,10 +102,7 @@ export function WorkStatus({
 
   return (
     <div className="flex items-center gap-3 border border-[#30352b] bg-[#080908] p-3 text-sm text-[#d9dfd1]">
-      <span className="relative grid h-3 w-3 place-items-center">
-        <span className="absolute h-3 w-3 animate-ping bg-[#d8ff63] opacity-40" />
-        <span className="h-2 w-2 bg-[#d8ff63]" />
-      </span>
+      <span className="h-2.5 w-2.5 shrink-0 bg-[#d8ff63]" />
       <span>
         <span className="block font-medium text-[#f5f1e8]">{label}</span>
         {detail ? (
