@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { ArrowRight, CheckCircle, Circle, Plus, Sparkle, Trash } from "@phosphor-icons/react";
+import { ArrowRight, CalendarPlus, CheckCircle, Circle, Plus, Sparkle, Trash, X } from "@phosphor-icons/react";
 import { AppShell } from "@/components/app-shell";
 import { formatDateTime } from "@/components/format";
 import { EmptyState, GhostButton, Panel, PrimaryButton, SectionTitle, TextInput } from "@/components/ui";
@@ -20,6 +20,7 @@ const emptyDashboard: Dashboard = {
     mongodb: false,
     aiBriefings: false,
   },
+  suggestedEvents: [],
 };
 
 export default function Home() {
@@ -98,6 +99,15 @@ export default function Home() {
 
   async function deleteTodo(id: string) {
     await fetch(`/api/todos?id=${id}`, { method: "DELETE" });
+    loadDashboard();
+  }
+
+  async function handleSuggestion(id: string, action: "accept" | "dismiss") {
+    await fetch("/api/suggestions", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, action }),
+    });
     loadDashboard();
   }
 
@@ -215,6 +225,32 @@ export default function Home() {
           </div>
         </Panel>
       </section>
+
+      {dashboard.suggestedEvents.length ? (
+        <Panel>
+          <SectionTitle eyebrow="Review" title="Calendar suggestions" />
+          <div className="mt-5 grid gap-3 md:grid-cols-2">
+            {dashboard.suggestedEvents.map((event) => (
+              <div key={event.id} className="border border-[#252a22] bg-[#080908] p-4">
+                <p className="text-sm font-semibold text-[#f5f1e8]">{event.title}</p>
+                <p className="mt-2 text-xs leading-5 text-[#8d9385]">
+                  {formatDateTime(event.start)} to {formatDateTime(event.end)}
+                </p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <PrimaryButton onClick={() => handleSuggestion(event.id, "accept")}>
+                    <CalendarPlus size={16} weight="bold" />
+                    Add
+                  </PrimaryButton>
+                  <GhostButton onClick={() => handleSuggestion(event.id, "dismiss")}>
+                    <X size={16} />
+                    Dismiss
+                  </GhostButton>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      ) : null}
     </AppShell>
   );
 }

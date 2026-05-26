@@ -96,16 +96,21 @@ function localOrganizeNote(body: string): AiBrief {
     }))
     .filter((todo) => todo.title)
     .slice(0, 6);
+  const events = sentences
+    .map((sentence) => inferLocalEvent(sentence))
+    .filter((event) => event !== null)
+    .slice(0, 4);
 
   return {
     title,
     summary,
     tags: Array.from(tags).slice(0, 6),
     todos,
+    events,
   };
 }
 
-function inferLocalDueDate(text: string) {
+function inferLocalDate(text: string) {
   const lower = text.toLowerCase();
   const now = new Date();
 
@@ -142,6 +147,48 @@ function inferLocalDueDate(text: string) {
   }
 
   return undefined;
+}
+
+function inferLocalDueDate(text: string) {
+  return inferLocalDate(text);
+}
+
+function inferLocalEvent(text: string) {
+  if (
+    !/\b(meeting|appointment|calendar|schedule|call|visit|doctor|bank)\b/i.test(
+      text,
+    )
+  ) {
+    return null;
+  }
+
+  const start = inferLocalDate(text);
+
+  if (!start) {
+    return null;
+  }
+
+  const startDate = new Date(start);
+  const timeMatch = text.match(/\b([01]?\d|2[0-3])(?::([0-5]\d))?\b/);
+
+  if (timeMatch) {
+    startDate.setHours(
+      Number(timeMatch[1]),
+      timeMatch[2] ? Number(timeMatch[2]) : 0,
+      0,
+      0,
+    );
+  }
+
+  const endDate = new Date(startDate);
+  endDate.setHours(startDate.getHours() + 1);
+
+  return {
+    title: text.replace(/[.!?]$/, "").slice(0, 100),
+    start: startDate.toISOString(),
+    end: endDate.toISOString(),
+    notes: "Suggested locally from note.",
+  };
 }
 
 function cacheKey(prefix: string, payload: unknown) {
@@ -312,12 +359,15 @@ Return only JSON:
   "title": "short title",
   "summary": "one useful sentence",
   "tags": ["max 6 lowercase tags"],
-  "todos": [{"title": "actionable task", "dueAt": "ISO datetime or omit"}]
+  "todos": [{"title": "actionable task", "dueAt": "ISO datetime or omit"}],
+  "events": [{"title": "calendar event", "start": "ISO datetime", "end": "ISO datetime", "notes": "optional"}]
 }
 
 Rules:
 - Resolve relative dates like today, tomorrow, next Friday, morning, evening using the provided local date/time.
 - If a task has no date, omit dueAt.
+- Only create events for explicit appointments, meetings, calls, visits, or planned calendar blocks with a clear date. If time is missing but date is clear, use 09:00 local and one hour duration.
+- Do not create calendar events for vague todos.
 - Keep todos action-oriented and short.
 - Do not invent commitments not present in the note.
 
@@ -349,6 +399,28 @@ ${body}`,
             })
             .filter((todo: { title: string }) => todo.title)
             .slice(0, 8)
+        : [],
+      events: Array.isArray(parsed.events)
+        ? parsed.events
+            .map((event: unknown) => {
+              if (event && typeof event === "object") {
+                const record = event as Record<string, unknown>;
+                return {
+                  title: String(record.title ?? "").trim(),
+                  start: String(record.start ?? "").trim(),
+                  end: String(record.end ?? "").trim(),
+                  notes:
+                    typeof record.notes === "string" ? record.notes : undefined,
+                };
+              }
+
+              return { title: "", start: "", end: "" };
+            })
+            .filter(
+              (event: { title: string; start: string; end: string }) =>
+                event.title && event.start && event.end,
+            )
+            .slice(0, 4)
         : [],
     };
 

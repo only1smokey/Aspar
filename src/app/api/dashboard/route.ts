@@ -5,6 +5,7 @@ import { ensureIndexes, getDb } from "@/lib/mongodb";
 import {
   serializeEvent,
   serializeNote,
+  serializeSuggestedEvent,
   serializeTodo,
 } from "@/lib/serializers";
 import type { Dashboard } from "@/lib/types";
@@ -12,11 +13,17 @@ import type { Dashboard } from "@/lib/types";
 export async function GET() {
   await ensureIndexes();
   const db = await getDb();
-  const [noteDocs, todoDocs, eventDocs, googleTokens, appleSettings] =
+  const [noteDocs, todoDocs, eventDocs, suggestionDocs, googleTokens, appleSettings] =
     await Promise.all([
       db.collection("notes").find({}).sort({ createdAt: -1 }).limit(8).toArray(),
       db.collection("todos").find({}).sort({ done: 1, createdAt: -1 }).limit(12).toArray(),
       db.collection("events").find({}).sort({ start: 1 }).limit(8).toArray(),
+      db
+        .collection("suggestedEvents")
+        .find({ status: "pending" })
+        .sort({ start: 1 })
+        .limit(6)
+        .toArray(),
       getGoogleTokens(),
       db.collection("settings").findOne({ key: "appleCalDav" }),
     ]);
@@ -24,6 +31,7 @@ export async function GET() {
   const notes = noteDocs.map(serializeNote);
   const todos = todoDocs.map(serializeTodo);
   const events = eventDocs.map(serializeEvent);
+  const suggestedEvents = suggestionDocs.map(serializeSuggestedEvent);
   const nextAppointment = events.find(
     (event) => new Date(event.end) >= new Date(),
   );
@@ -34,6 +42,7 @@ export async function GET() {
     notes,
     todos,
     events,
+    suggestedEvents,
     integrations: {
       gemini: Boolean(process.env.GEMINI_API_KEY),
       google: googleConfigured() && Boolean(googleTokens),

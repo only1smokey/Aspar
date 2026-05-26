@@ -1,5 +1,5 @@
 import { ObjectId, WithId } from "mongodb";
-import type { CalendarEvent, Note, Todo } from "./types";
+import type { CalendarEvent, Note, SuggestedEvent, Todo } from "./types";
 
 function idOf(value: ObjectId | string) {
   return value.toString();
@@ -34,8 +34,55 @@ export function serializeNote(doc: WithId<Record<string, unknown>>): Note {
     summary: typeof doc.summary === "string" ? doc.summary : undefined,
     tags: Array.isArray(doc.tags) ? doc.tags.map(String) : [],
     todos,
+    suggestedEvents: Array.isArray(doc.suggestedEvents)
+      ? doc.suggestedEvents
+          .map((event) => serializeEmbeddedSuggestedEvent(event))
+          .filter((event) => event.title && event.start && event.end)
+      : [],
     createdAt: String(doc.createdAt),
     updatedAt: String(doc.updatedAt),
+  };
+}
+
+function serializeEmbeddedSuggestedEvent(value: unknown): SuggestedEvent {
+  const record =
+    value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  const status = ["pending", "accepted", "dismissed"].includes(
+    String(record.status),
+  )
+    ? (record.status as SuggestedEvent["status"])
+    : "pending";
+
+  return {
+    id: String(record.id ?? ""),
+    title: String(record.title ?? ""),
+    start: String(record.start ?? ""),
+    end: String(record.end ?? ""),
+    notes: typeof record.notes === "string" ? record.notes : undefined,
+    status,
+    sourceNoteId:
+      typeof record.sourceNoteId === "string" ? record.sourceNoteId : undefined,
+  };
+}
+
+export function serializeSuggestedEvent(
+  doc: WithId<Record<string, unknown>>,
+): SuggestedEvent {
+  const status = ["pending", "accepted", "dismissed"].includes(
+    String(doc.status),
+  )
+    ? (doc.status as SuggestedEvent["status"])
+    : "pending";
+
+  return {
+    id: idOf(doc._id),
+    title: String(doc.title ?? ""),
+    start: String(doc.start ?? ""),
+    end: String(doc.end ?? ""),
+    notes: typeof doc.notes === "string" ? doc.notes : undefined,
+    status,
+    sourceNoteId:
+      typeof doc.sourceNoteId === "string" ? doc.sourceNoteId : undefined,
   };
 }
 

@@ -8,8 +8,19 @@ export type Note = {
     title: string;
     dueAt?: string;
   }>;
+  suggestedEvents: SuggestedEvent[];
   createdAt: string;
   updatedAt: string;
+};
+
+export type SuggestedEvent = {
+  id: string;
+  title: string;
+  start: string;
+  end: string;
+  notes?: string;
+  status: "pending" | "accepted" | "dismissed";
+  sourceNoteId?: string;
 };
 
 export type Todo = {
@@ -40,6 +51,12 @@ export type AiBrief = {
     title: string;
     dueAt?: string;
   }>;
+  events: Array<{
+    title: string;
+    start: string;
+    end: string;
+    notes?: string;
+  }>;
 };
 
 export type Dashboard = {
@@ -47,6 +64,7 @@ export type Dashboard = {
   notes: Note[];
   todos: Todo[];
   events: CalendarEvent[];
+  suggestedEvents: SuggestedEvent[];
   integrations: {
     gemini: boolean;
     google: boolean;

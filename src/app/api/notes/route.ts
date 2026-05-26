@@ -29,15 +29,22 @@ export async function POST(request: Request) {
   const now = new Date().toISOString();
   const ai = input.organize
     ? await organizeNote(input.body)
-    : { title: "Inbox note", summary: "", tags: ["inbox"], todos: [] };
+    : { title: "Inbox note", summary: "", tags: ["inbox"], todos: [], events: [] };
 
   const db = await getDb();
+  const suggestedEvents = ai.events.map((event) => ({
+    ...event,
+    status: "pending",
+    createdAt: now,
+  }));
+
   const result = await db.collection("notes").insertOne({
     body: input.body,
     title: ai.title,
     summary: ai.summary,
     tags: ai.tags,
     todos: ai.todos,
+    suggestedEvents: [],
     createdAt: now,
     updatedAt: now,
   });
@@ -52,6 +59,26 @@ export async function POST(request: Request) {
         createdAt: now,
       })),
     );
+  }
+
+  if (suggestedEvents.length) {
+    const inserted = await db.collection("suggestedEvents").insertMany(
+      suggestedEvents.map((event) => ({
+        ...event,
+        sourceNoteId: result.insertedId.toString(),
+      })),
+    );
+    const embedded = suggestedEvents.map((event, index) => ({
+      ...event,
+      id: inserted.insertedIds[index].toString(),
+      sourceNoteId: result.insertedId.toString(),
+    }));
+    await db
+      .collection("notes")
+      .updateOne(
+        { _id: result.insertedId },
+        { $set: { suggestedEvents: embedded } },
+      );
   }
 
   const saved = await db.collection("notes").findOne({ _id: result.insertedId });
@@ -70,6 +97,7 @@ export async function DELETE(request: Request) {
   await Promise.all([
     db.collection("notes").deleteOne({ _id: new ObjectId(id) }),
     db.collection("todos").deleteMany({ sourceNoteId: id }),
+    db.collection("suggestedEvents").deleteMany({ sourceNoteId: id }),
   ]);
 
   return NextResponse.json({ ok: true });

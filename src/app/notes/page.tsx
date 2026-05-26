@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { Sparkle, Trash } from "@phosphor-icons/react";
+import { CalendarPlus, Sparkle, Trash, X } from "@phosphor-icons/react";
 import { AppShell } from "@/components/app-shell";
 import { EmptyState, GhostButton, Panel, PrimaryButton, SectionTitle } from "@/components/ui";
 import type { Note } from "@/lib/types";
@@ -42,6 +42,15 @@ export default function NotesPage() {
 
   async function deleteNote(id: string) {
     await fetch(`/api/notes?id=${id}`, { method: "DELETE" });
+    loadNotes();
+  }
+
+  async function handleSuggestion(id: string, action: "accept" | "dismiss") {
+    await fetch("/api/suggestions", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, action }),
+    });
     loadNotes();
   }
 
@@ -87,6 +96,29 @@ export default function NotesPage() {
                   <p className="mt-4 line-clamp-5 border-t border-[#252a22] pt-4 text-sm leading-6 text-[#d9dfd1]">
                     {note.body}
                   </p>
+                  {note.suggestedEvents.filter((event) => event.status === "pending").length ? (
+                    <div className="mt-4 grid gap-2 border-t border-[#252a22] pt-4">
+                      {note.suggestedEvents
+                        .filter((event) => event.status === "pending")
+                        .map((event) => (
+                          <div key={event.id} className="bg-[#11150e] p-3">
+                            <p className="text-sm font-semibold text-[#f5f1e8]">{event.title}</p>
+                            <p className="mt-1 text-xs text-[#8d9385]">
+                              {new Date(event.start).toLocaleString()} to {new Date(event.end).toLocaleString()}
+                            </p>
+                            <div className="mt-3 flex gap-2">
+                              <PrimaryButton onClick={() => handleSuggestion(event.id, "accept")}>
+                                <CalendarPlus size={16} weight="bold" />
+                                Add
+                              </PrimaryButton>
+                              <GhostButton onClick={() => handleSuggestion(event.id, "dismiss")}>
+                                <X size={16} />
+                              </GhostButton>
+                            </div>
+                          </div>
+                        ))}
+                    </div>
+                  ) : null}
                 </article>
               ))
             ) : (

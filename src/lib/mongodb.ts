@@ -33,6 +33,8 @@ export async function ensureIndexes() {
     db.collection("notes").createIndex({ createdAt: -1 }),
     db.collection("todos").createIndex({ done: 1, dueAt: 1 }),
     db.collection("events").createIndex({ start: 1 }),
+    db.collection("suggestedEvents").createIndex({ status: 1, start: 1 }),
+    db.collection("suggestedEvents").createIndex({ sourceNoteId: 1 }),
     db.collection("settings").createIndex({ key: 1 }, { unique: true }),
     db.collection("aiCache").createIndex({ key: 1 }, { unique: true }),
     db.collection("aiCache").createIndex(
