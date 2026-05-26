@@ -5,7 +5,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { ArrowRight, CalendarPlus, CheckCircle, Circle, Plus, Sparkle, Trash, X } from "@phosphor-icons/react";
 import { AppShell } from "@/components/app-shell";
 import { formatDateTime } from "@/components/format";
-import { EmptyState, GhostButton, Panel, PrimaryButton, SectionTitle, TextInput } from "@/components/ui";
+import { EmptyState, GhostButton, Panel, PrimaryButton, SectionTitle, TextInput, WorkStatus } from "@/components/ui";
 import type { Dashboard, Todo } from "@/lib/types";
 
 const emptyDashboard: Dashboard = {
@@ -28,6 +28,7 @@ export default function Home() {
   const [note, setNote] = useState("");
   const [todoTitle, setTodoTitle] = useState("");
   const [busy, setBusy] = useState(false);
+  const [workStatus, setWorkStatus] = useState("");
   const [error, setError] = useState("");
 
   async function loadDashboard() {
@@ -62,14 +63,30 @@ export default function Home() {
     }
 
     setBusy(true);
-    await fetch("/api/notes", {
+    setWorkStatus("Preparing note");
+    window.setTimeout(() => setWorkStatus("Talking to AI or local fallback"), 300);
+    window.setTimeout(() => setWorkStatus("Extracting tasks and calendar suggestions"), 1_100);
+    const response = await fetch("/api/notes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ body: note, organize: true }),
     });
+
+    if (!response.ok) {
+      setError("Could not organize that note.");
+      setBusy(false);
+      setWorkStatus("");
+      return;
+    }
+
+    setWorkStatus("Saving data");
     setNote("");
-    setBusy(false);
-    loadDashboard();
+    await loadDashboard();
+    setWorkStatus("Done");
+    window.setTimeout(() => {
+      setBusy(false);
+      setWorkStatus("");
+    }, 700);
   }
 
   async function submitTodo(event: FormEvent<HTMLFormElement>) {
@@ -177,8 +194,13 @@ export default function Home() {
             />
             <PrimaryButton disabled={busy} className="w-full sm:w-max">
               <Sparkle size={17} weight="fill" />
-              Organize
+              {busy ? "Working" : "Organize"}
             </PrimaryButton>
+            <WorkStatus
+              active={busy}
+              label={workStatus || "Working"}
+              detail="This can take a moment when Gemini is checking several models."
+            />
           </form>
         </Panel>
 

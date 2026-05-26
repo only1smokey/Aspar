@@ -1,12 +1,18 @@
-import { ObjectId } from "mongodb";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createGoogleCalendarEvent } from "@/lib/google-calendar";
 import { ensureIndexes, getDb } from "@/lib/mongodb";
 import { serializeSuggestedEvent } from "@/lib/serializers";
+import {
+  guardMutation,
+  handleRouteError,
+  jsonError,
+  parseObjectId,
+  sanitizeText,
+} from "@/lib/security";
 
 const actionSchema = z.object({
-  id: z.string(),
+  id: z.string().refine((value) => Boolean(parseObjectId(value))),
   action: z.enum(["accept", "dismiss"]),
 });
 
@@ -24,78 +30,102 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  await ensureIndexes();
-  const input = actionSchema.parse(await request.json());
-  const db = await getDb();
-  const suggestion = await db
-    .collection("suggestedEvents")
-    .findOne({ _id: new ObjectId(input.id) });
+  const blocked = guardMutation(request, {
+    key: "suggestions:patch",
+    limit: 80,
+  });
 
-  if (!suggestion) {
-    return NextResponse.json({ error: "Suggestion not found" }, { status: 404 });
+  if (blocked) {
+    return blocked;
   }
 
-  if (input.action === "dismiss") {
+  try {
+    await ensureIndexes();
+    const input = actionSchema.parse(await request.json());
+    const id = parseObjectId(input.id);
+
+    if (!id) {
+      return jsonError("Invalid id.", 400);
+    }
+
+    const db = await getDb();
+    const suggestion = await db
+      .collection("suggestedEvents")
+      .findOne({ _id: id });
+
+    if (!suggestion) {
+      return NextResponse.json({ error: "Suggestion not found" }, { status: 404 });
+    }
+
+    if (input.action === "dismiss") {
+      await db.collection("suggestedEvents").updateOne(
+        { _id: suggestion._id },
+        {
+          $set: {
+            status: "dismissed",
+            updatedAt: new Date().toISOString(),
+          },
+        },
+      );
+      await updateEmbeddedSuggestionStatus(
+        String(suggestion.sourceNoteId ?? ""),
+        input.id,
+        "dismissed",
+      );
+
+      return NextResponse.json({ ok: true });
+    }
+
+    const now = new Date().toISOString();
+    let googleEventId: string | undefined;
+
+    try {
+      const googleEvent = await createGoogleCalendarEvent({
+        title: sanitizeText(String(suggestion.title), 200),
+        start: String(suggestion.start),
+        end: String(suggestion.end),
+        notes:
+          typeof suggestion.notes === "string"
+            ? sanitizeText(suggestion.notes, 1_000)
+            : undefined,
+      });
+      googleEventId = googleEvent?.id;
+    } catch {
+      googleEventId = undefined;
+    }
+
+    await db.collection("events").insertOne({
+      title: sanitizeText(String(suggestion.title), 200),
+      start: String(suggestion.start),
+      end: String(suggestion.end),
+      notes:
+        typeof suggestion.notes === "string"
+          ? sanitizeText(suggestion.notes, 1_000)
+          : undefined,
+      source: googleEventId ? "google" : "local",
+      googleEventId,
+      sourceNoteId: suggestion.sourceNoteId,
+      createdAt: now,
+    });
     await db.collection("suggestedEvents").updateOne(
       { _id: suggestion._id },
       {
         $set: {
-          status: "dismissed",
-          updatedAt: new Date().toISOString(),
+          status: "accepted",
+          updatedAt: now,
         },
       },
     );
     await updateEmbeddedSuggestionStatus(
       String(suggestion.sourceNoteId ?? ""),
       input.id,
-      "dismissed",
+      "accepted",
     );
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, googleEventId });
+  } catch (error) {
+    return handleRouteError(error);
   }
-
-  const now = new Date().toISOString();
-  let googleEventId: string | undefined;
-
-  try {
-    const googleEvent = await createGoogleCalendarEvent({
-      title: String(suggestion.title),
-      start: String(suggestion.start),
-      end: String(suggestion.end),
-      notes:
-        typeof suggestion.notes === "string" ? suggestion.notes : undefined,
-    });
-    googleEventId = googleEvent?.id;
-  } catch {
-    googleEventId = undefined;
-  }
-
-  await db.collection("events").insertOne({
-    title: String(suggestion.title),
-    start: String(suggestion.start),
-    end: String(suggestion.end),
-    notes: typeof suggestion.notes === "string" ? suggestion.notes : undefined,
-    source: googleEventId ? "google" : "local",
-    googleEventId,
-    sourceNoteId: suggestion.sourceNoteId,
-    createdAt: now,
-  });
-  await db.collection("suggestedEvents").updateOne(
-    { _id: suggestion._id },
-    {
-      $set: {
-        status: "accepted",
-        updatedAt: now,
-      },
-    },
-  );
-  await updateEmbeddedSuggestionStatus(
-    String(suggestion.sourceNoteId ?? ""),
-    input.id,
-    "accepted",
-  );
-
-  return NextResponse.json({ ok: true, googleEventId });
 }
 
 async function updateEmbeddedSuggestionStatus(
@@ -106,11 +136,16 @@ async function updateEmbeddedSuggestionStatus(
   if (!sourceNoteId) {
     return;
   }
+  const noteId = parseObjectId(sourceNoteId);
+
+  if (!noteId) {
+    return;
+  }
 
   const db = await getDb();
   await db.collection("notes").updateOne(
     {
-      _id: new ObjectId(sourceNoteId),
+      _id: noteId,
       "suggestedEvents.id": suggestionId,
     },
     {

@@ -1,28 +1,39 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/mongodb";
+import { guardMutation, handleRouteError, sanitizeText } from "@/lib/security";
 
 const appleSchema = z.object({
   serverUrl: z.string().url(),
-  username: z.string().min(1),
-  appPassword: z.string().min(1),
+  username: z.string().min(1).max(320).transform((value) => sanitizeText(value, 320)),
+  appPassword: z.string().min(1).max(200).transform((value) => sanitizeText(value, 200)),
 });
 
 export async function POST(request: Request) {
-  const input = appleSchema.parse(await request.json());
-  const db = await getDb();
+  const blocked = guardMutation(request, { key: "apple:post", limit: 20 });
 
-  await db.collection("settings").updateOne(
-    { key: "appleCalDav" },
-    {
-      $set: {
-        key: "appleCalDav",
-        value: input,
-        updatedAt: new Date().toISOString(),
+  if (blocked) {
+    return blocked;
+  }
+
+  try {
+    const input = appleSchema.parse(await request.json());
+    const db = await getDb();
+
+    await db.collection("settings").updateOne(
+      { key: "appleCalDav" },
+      {
+        $set: {
+          key: "appleCalDav",
+          value: input,
+          updatedAt: new Date().toISOString(),
+        },
       },
-    },
-    { upsert: true },
-  );
+      { upsert: true },
+    );
 
-  return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return handleRouteError(error);
+  }
 }

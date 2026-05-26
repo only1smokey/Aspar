@@ -3,13 +3,14 @@
 import { FormEvent, useEffect, useState } from "react";
 import { CalendarPlus, Sparkle, Trash, X } from "@phosphor-icons/react";
 import { AppShell } from "@/components/app-shell";
-import { EmptyState, GhostButton, Panel, PrimaryButton, SectionTitle } from "@/components/ui";
+import { EmptyState, GhostButton, Panel, PrimaryButton, SectionTitle, WorkStatus } from "@/components/ui";
 import type { Note } from "@/lib/types";
 
 export default function NotesPage() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
+  const [workStatus, setWorkStatus] = useState("");
 
   async function loadNotes() {
     const response = await fetch("/api/notes", { cache: "no-store" });
@@ -30,14 +31,29 @@ export default function NotesPage() {
     }
 
     setBusy(true);
-    await fetch("/api/notes", {
+    setWorkStatus("Preparing note");
+    window.setTimeout(() => setWorkStatus("Talking to AI or local fallback"), 300);
+    window.setTimeout(() => setWorkStatus("Finding tasks and appointments"), 1_100);
+    const response = await fetch("/api/notes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ body, organize: true }),
     });
+
+    if (!response.ok) {
+      setWorkStatus("Could not save note");
+      setBusy(false);
+      return;
+    }
+
+    setWorkStatus("Saving data");
     setBody("");
-    setBusy(false);
-    loadNotes();
+    await loadNotes();
+    setWorkStatus("Done");
+    window.setTimeout(() => {
+      setBusy(false);
+      setWorkStatus("");
+    }, 700);
   }
 
   async function deleteNote(id: string) {
@@ -68,8 +84,13 @@ export default function NotesPage() {
             />
             <PrimaryButton disabled={busy}>
               <Sparkle size={17} weight="fill" />
-              Organize
+              {busy ? "Working" : "Organize"}
             </PrimaryButton>
+            <WorkStatus
+              active={busy}
+              label={workStatus || "Working"}
+              detail="Aspar saves the note even if AI quota is exhausted."
+            />
           </form>
         </Panel>
 

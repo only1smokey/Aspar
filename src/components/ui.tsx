@@ -86,3 +86,32 @@ export function TextInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
     />
   );
 }
+
+export function WorkStatus({
+  active,
+  label,
+  detail,
+}: {
+  active: boolean;
+  label: string;
+  detail?: string;
+}) {
+  if (!active) {
+    return null;
+  }
+
+  return (
+    <div className="flex items-center gap-3 border border-[#30352b] bg-[#080908] p-3 text-sm text-[#d9dfd1]">
+      <span className="relative grid h-3 w-3 place-items-center">
+        <span className="absolute h-3 w-3 animate-ping bg-[#d8ff63] opacity-40" />
+        <span className="h-2 w-2 bg-[#d8ff63]" />
+      </span>
+      <span>
+        <span className="block font-medium text-[#f5f1e8]">{label}</span>
+        {detail ? (
+          <span className="mt-0.5 block text-xs text-[#8d9385]">{detail}</span>
+        ) : null}
+      </span>
+    </div>
+  );
+}
