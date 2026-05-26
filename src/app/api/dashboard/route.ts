@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createBriefing } from "@/lib/ai";
 import { getAppSettings } from "@/lib/app-settings";
 import { getGoogleTokens, googleConfigured } from "@/lib/google-calendar";
+import { hevyConfigured } from "@/lib/hevy";
 import { ensureIndexes, getDb } from "@/lib/mongodb";
 import {
   serializeEvent,
@@ -56,6 +57,7 @@ export async function GET() {
       apple: Boolean(appleSettings?.value),
       mongodb: true,
       aiBriefings: appSettings.aiBriefings,
+      hevy: hevyConfigured(),
     },
     settings: appSettings,
     nextAppointment,

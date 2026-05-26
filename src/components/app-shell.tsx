@@ -21,9 +21,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </span>
               </span>
             </Link>
-            <div className="grid grid-cols-4 gap-1 text-center text-xs sm:flex sm:text-sm">
+            <div className="grid grid-cols-5 gap-1 text-center text-xs sm:flex sm:text-sm">
               <NavLink href="/">Now</NavLink>
               <NavLink href="/calendar">Calendar</NavLink>
+              <NavLink href="/fitness">Fitness</NavLink>
               <NavLink href="/notes">Notes</NavLink>
               <NavLink href="/settings">Settings</NavLink>
             </div>

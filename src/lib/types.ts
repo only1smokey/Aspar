@@ -71,6 +71,7 @@ export type Dashboard = {
     apple: boolean;
     mongodb: boolean;
     aiBriefings: boolean;
+    hevy: boolean;
   };
   settings: {
     aiBriefings: boolean;

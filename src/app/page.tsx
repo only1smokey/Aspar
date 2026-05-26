@@ -19,6 +19,7 @@ const emptyDashboard: Dashboard = {
     apple: false,
     mongodb: false,
     aiBriefings: false,
+    hevy: false,
   },
   settings: {
     aiBriefings: false,

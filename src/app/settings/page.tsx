@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { CalendarBlank, CheckCircle, Database, Sparkle } from "@phosphor-icons/react";
+import { Barbell, CalendarBlank, CheckCircle, Database, Sparkle } from "@phosphor-icons/react";
 import { AppShell } from "@/components/app-shell";
 import { Panel, PrimaryButton, SectionTitle, TextInput, WorkStatus } from "@/components/ui";
 import type { Dashboard } from "@/lib/types";
@@ -18,6 +18,7 @@ const emptyIntegrations = {
   apple: false,
   mongodb: false,
   aiBriefings: false,
+  hevy: false,
 };
 
 const defaultSettings: Settings = {
@@ -113,6 +114,7 @@ export default function SettingsPage() {
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
             <Status label="MongoDB" active={integrations.mongodb} icon={<Database size={18} />} />
             <Status label="Gemini key" active={integrations.gemini} icon={<Sparkle size={18} />} />
+            <Status label="Hevy API" active={integrations.hevy} icon={<Barbell size={18} />} />
             <Status label="Google Calendar" active={integrations.google} icon={<CalendarBlank size={18} />} />
             <Status label="Apple CalDAV" active={integrations.apple} icon={<CheckCircle size={18} />} />
           </div>
@@ -134,6 +136,27 @@ export default function SettingsPage() {
               Connect Google
             </a>
           )}
+        </Panel>
+
+        <Panel>
+          <SectionTitle eyebrow="Hevy" title="Webhook" />
+          <div className="mt-4 grid gap-2 text-sm text-[#d9dfd1]">
+            <div className="border border-[#252a22] bg-[#080908] p-3">
+              <p className="text-xs uppercase tracking-[0.14em] text-[#697060]">URL</p>
+              <code className="mt-2 block break-all text-[#d8ff63]">
+                http://localhost:3000/api/hevy/webhook
+              </code>
+            </div>
+            <div className="border border-[#252a22] bg-[#080908] p-3">
+              <p className="text-xs uppercase tracking-[0.14em] text-[#697060]">Authorization header</p>
+              <code className="mt-2 block break-all text-[#d8ff63]">
+                Bearer your HEVY_WEBHOOK_TOKEN
+              </code>
+            </div>
+            <p className="text-xs leading-5 text-[#8d9385]">
+              For a public Hevy webhook, expose this local app with a tunnel and use that HTTPS URL.
+            </p>
+          </div>
         </Panel>
 
         <Panel>

@@ -51,6 +51,25 @@ Enable the Google Calendar API and add the redirect URI above. Then use the "Con
 
 Apple Calendar is prepared as a CalDAV settings panel. Apple commonly requires an iCloud app-specific password for third-party calendar access, so this scaffold stores the configuration locally but does not yet perform CalDAV event sync.
 
+## Hevy
+
+Set these in `.env.local`:
+
+```env
+HEVY_API_KEY=your_hevy_key
+HEVY_WEBHOOK_TOKEN=your_local_webhook_token
+```
+
+The Fitness page syncs recent workouts manually and computes local stats without AI. Workout AI help is manual-only from the Fitness page so Gemini credits are spent only when you click `Ask AI`.
+
+Webhook receiver:
+
+```text
+POST /api/hevy/webhook
+Authorization: Bearer your_local_webhook_token
+Body: { "workoutId": "..." }
+```
+
 ## Start on Windows login
 
 Build and register the startup task:
