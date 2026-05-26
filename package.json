@@ -6,12 +6,18 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "startup:register": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/register-startup.ps1",
+    "startup:run": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-planner.ps1"
   },
   "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
+    "date-fns": "^4.3.0",
+    "mongodb": "^6.21.0",
     "next": "16.2.6",
     "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "react-dom": "19.2.4",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

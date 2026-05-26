@@ -1,0 +1,100 @@
+"use client";
+
+import { FormEvent, useEffect, useState } from "react";
+import { Sparkle, Trash } from "@phosphor-icons/react";
+import { AppShell } from "@/components/app-shell";
+import { EmptyState, GhostButton, Panel, PrimaryButton, SectionTitle } from "@/components/ui";
+import type { Note } from "@/lib/types";
+
+export default function NotesPage() {
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [body, setBody] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function loadNotes() {
+    const response = await fetch("/api/notes", { cache: "no-store" });
+    if (response.ok) {
+      setNotes(await response.json());
+    }
+  }
+
+  useEffect(() => {
+    void Promise.resolve().then(loadNotes);
+  }, []);
+
+  async function submitNote(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!body.trim()) {
+      return;
+    }
+
+    setBusy(true);
+    await fetch("/api/notes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ body, organize: true }),
+    });
+    setBody("");
+    setBusy(false);
+    loadNotes();
+  }
+
+  async function deleteNote(id: string) {
+    await fetch(`/api/notes?id=${id}`, { method: "DELETE" });
+    loadNotes();
+  }
+
+  return (
+    <AppShell>
+      <section className="grid gap-5 lg:grid-cols-[420px_1fr]">
+        <Panel className="h-max">
+          <SectionTitle eyebrow="Capture" title="New note" />
+          <form onSubmit={submitNote} className="mt-5 grid gap-3">
+            <textarea
+              value={body}
+              onChange={(event) => setBody(event.target.value)}
+              className="min-h-64 w-full resize-y border border-[#30352b] bg-[#080908] p-4 text-sm leading-6 text-[#f5f1e8] outline-none placeholder:text-[#697060] focus:border-[#d8ff63]"
+              placeholder="Write the rough version. Aspar will title, tag, summarize, and pull out dated tasks."
+            />
+            <PrimaryButton disabled={busy}>
+              <Sparkle size={17} weight="fill" />
+              Organize
+            </PrimaryButton>
+          </form>
+        </Panel>
+
+        <Panel>
+          <SectionTitle eyebrow="Memory" title="Notes" />
+          <div className="mt-5 grid gap-3 xl:grid-cols-2">
+            {notes.length ? (
+              notes.map((note) => (
+                <article key={note.id} className="border border-[#252a22] bg-[#080908] p-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex flex-wrap gap-2">
+                      {note.tags.map((tag) => (
+                        <span key={tag} className="bg-[#1b2114] px-2 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[#d8ff63]">
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                    <GhostButton onClick={() => deleteNote(note.id)} aria-label="Delete note">
+                      <Trash size={15} />
+                    </GhostButton>
+                  </div>
+                  <h2 className="mt-4 text-xl font-semibold tracking-[-0.03em]">{note.title}</h2>
+                  <p className="mt-3 text-sm leading-6 text-[#aeb7a4]">{note.summary}</p>
+                  <p className="mt-4 line-clamp-5 border-t border-[#252a22] pt-4 text-sm leading-6 text-[#d9dfd1]">
+                    {note.body}
+                  </p>
+                </article>
+              ))
+            ) : (
+              <EmptyState>No notes yet.</EmptyState>
+            )}
+          </div>
+        </Panel>
+      </section>
+    </AppShell>
+  );
+}

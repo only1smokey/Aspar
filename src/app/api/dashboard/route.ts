@@ -1,0 +1,48 @@
+import { NextResponse } from "next/server";
+import { createBriefing } from "@/lib/ai";
+import { getGoogleTokens, googleConfigured } from "@/lib/google-calendar";
+import { ensureIndexes, getDb } from "@/lib/mongodb";
+import {
+  serializeEvent,
+  serializeNote,
+  serializeTodo,
+} from "@/lib/serializers";
+import type { Dashboard } from "@/lib/types";
+
+export async function GET() {
+  await ensureIndexes();
+  const db = await getDb();
+  const [noteDocs, todoDocs, eventDocs, googleTokens, appleSettings] =
+    await Promise.all([
+      db.collection("notes").find({}).sort({ createdAt: -1 }).limit(8).toArray(),
+      db.collection("todos").find({}).sort({ done: 1, createdAt: -1 }).limit(12).toArray(),
+      db.collection("events").find({}).sort({ start: 1 }).limit(8).toArray(),
+      getGoogleTokens(),
+      db.collection("settings").findOne({ key: "appleCalDav" }),
+    ]);
+
+  const notes = noteDocs.map(serializeNote);
+  const todos = todoDocs.map(serializeTodo);
+  const events = eventDocs.map(serializeEvent);
+  const nextAppointment = events.find(
+    (event) => new Date(event.end) >= new Date(),
+  );
+  const briefing = await createBriefing({ notes, todos, events });
+
+  const dashboard: Dashboard = {
+    briefing,
+    notes,
+    todos,
+    events,
+    integrations: {
+      gemini: Boolean(process.env.GEMINI_API_KEY),
+      google: googleConfigured() && Boolean(googleTokens),
+      apple: Boolean(appleSettings?.value),
+      mongodb: true,
+      aiBriefings: process.env.ASPAR_AI_BRIEFINGS === "true",
+    },
+    nextAppointment,
+  };
+
+  return NextResponse.json(dashboard);
+}

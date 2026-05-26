@@ -1,65 +1,231 @@
-import Image from "next/image";
+"use client";
+
+import Link from "next/link";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { ArrowRight, CheckCircle, Circle, Plus, Sparkle, Trash } from "@phosphor-icons/react";
+import { AppShell } from "@/components/app-shell";
+import { formatDateTime } from "@/components/format";
+import { EmptyState, GhostButton, Panel, PrimaryButton, SectionTitle, TextInput } from "@/components/ui";
+import type { Dashboard, Todo } from "@/lib/types";
+
+const emptyDashboard: Dashboard = {
+  briefing: "Loading.",
+  notes: [],
+  todos: [],
+  events: [],
+  integrations: {
+    gemini: false,
+    google: false,
+    apple: false,
+    mongodb: false,
+    aiBriefings: false,
+  },
+};
 
 export default function Home() {
+  const [dashboard, setDashboard] = useState<Dashboard>(emptyDashboard);
+  const [note, setNote] = useState("");
+  const [todoTitle, setTodoTitle] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function loadDashboard() {
+    const response = await fetch("/api/dashboard", { cache: "no-store" });
+
+    if (!response.ok) {
+      setError("Could not read local data.");
+      return;
+    }
+
+    setError("");
+    setDashboard(await response.json());
+  }
+
+  useEffect(() => {
+    void Promise.resolve().then(loadDashboard);
+  }, []);
+
+  const nextAppointment = useMemo(
+    () =>
+      dashboard.nextAppointment ??
+      dashboard.events.find((event) => new Date(event.end) >= new Date()),
+    [dashboard.events, dashboard.nextAppointment],
+  );
+  const openTodos = dashboard.todos.filter((todo) => !todo.done).slice(0, 5);
+
+  async function submitNote(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!note.trim()) {
+      return;
+    }
+
+    setBusy(true);
+    await fetch("/api/notes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ body: note, organize: true }),
+    });
+    setNote("");
+    setBusy(false);
+    loadDashboard();
+  }
+
+  async function submitTodo(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!todoTitle.trim()) {
+      return;
+    }
+
+    await fetch("/api/todos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: todoTitle }),
+    });
+    setTodoTitle("");
+    loadDashboard();
+  }
+
+  async function toggleTodo(todo: Todo) {
+    await fetch("/api/todos", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: todo.id, done: !todo.done }),
+    });
+    loadDashboard();
+  }
+
+  async function deleteTodo(id: string) {
+    await fetch(`/api/todos?id=${id}`, { method: "DELETE" });
+    loadDashboard();
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <AppShell>
+      {error ? (
+        <div className="border border-[#d22a2a] bg-[#2b1111] px-4 py-3 text-sm text-[#ffb8b8]">
+          {error}
+        </div>
+      ) : null}
+
+      <section className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
+        <Panel className="min-h-[320px] p-5 sm:p-7">
+          <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-[#d8ff63]">
+            Now
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+          <h1 className="mt-4 max-w-3xl text-5xl font-semibold leading-[0.94] tracking-[-0.06em] sm:text-7xl">
+            {nextAppointment ? nextAppointment.title : "Clear board"}
+          </h1>
+          <p className="mt-5 max-w-2xl text-lg leading-7 text-[#b8c0b0]">
+            {nextAppointment
+              ? formatDateTime(nextAppointment.start)
+              : "No upcoming appointment stored locally."}
+          </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link
+              href="/calendar"
+              className="inline-flex h-11 items-center gap-2 bg-[#f5f1e8] px-4 text-sm font-semibold text-[#080908] transition duration-300 hover:bg-white"
+            >
+              Open calendar
+              <ArrowRight size={16} weight="bold" />
+            </Link>
+            <Link
+              href="/notes"
+              className="inline-flex h-11 items-center gap-2 border border-[#30352b] px-4 text-sm text-[#d9dfd1] transition duration-300 hover:border-[#d8ff63]"
+            >
+              Browse memory
+            </Link>
+          </div>
+        </Panel>
+
+        <Panel className="p-5 sm:p-7">
+          <SectionTitle eyebrow="Aspar brief" title="What matters" />
+          <p className="mt-5 text-lg leading-8 text-[#d9dfd1]">{dashboard.briefing}</p>
+          <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.18em] text-[#697060]">
+            {dashboard.integrations.aiBriefings
+              ? "AI briefing mode"
+              : "Local briefing mode"}
+          </p>
+          <div className="mt-7 grid grid-cols-3 gap-2">
+            <Metric label="Todos" value={dashboard.todos.filter((todo) => !todo.done).length} />
+            <Metric label="Notes" value={dashboard.notes.length} />
+            <Metric label="Events" value={dashboard.events.length} />
+          </div>
+        </Panel>
+      </section>
+
+      <section className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
+        <Panel>
+          <SectionTitle eyebrow="Quick capture" title="Add a note" />
+          <form onSubmit={submitNote} className="mt-5 grid gap-3">
+            <textarea
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              className="min-h-32 w-full resize-y border border-[#30352b] bg-[#080908] p-4 text-sm leading-6 text-[#f5f1e8] outline-none placeholder:text-[#697060] focus:border-[#d8ff63]"
+              placeholder="Write naturally. Dates like tomorrow or Friday are understood."
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+            <PrimaryButton disabled={busy} className="w-full sm:w-max">
+              <Sparkle size={17} weight="fill" />
+              Organize
+            </PrimaryButton>
+          </form>
+        </Panel>
+
+        <Panel>
+          <SectionTitle eyebrow="Next actions" title="Open todos" />
+          <form onSubmit={submitTodo} className="mt-5 flex gap-2">
+            <TextInput
+              value={todoTitle}
+              onChange={(event) => setTodoTitle(event.target.value)}
+              placeholder="Add a task"
+              aria-label="Add todo"
+            />
+            <PrimaryButton aria-label="Add todo">
+              <Plus size={17} weight="bold" />
+            </PrimaryButton>
+          </form>
+          <div className="mt-4 divide-y divide-[#252a22]">
+            {openTodos.length ? (
+              openTodos.map((todo) => (
+                <div key={todo.id} className="flex items-start gap-3 py-3">
+                  <button
+                    onClick={() => toggleTodo(todo)}
+                    className="mt-0.5 text-[#d8ff63]"
+                    aria-label="Complete todo"
+                  >
+                    {todo.done ? <CheckCircle size={20} weight="fill" /> : <Circle size={20} />}
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm leading-6 text-[#f5f1e8]">{todo.title}</p>
+                    {todo.dueAt ? (
+                      <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[#d22a2a]">
+                        {formatDateTime(todo.dueAt)}
+                      </p>
+                    ) : null}
+                  </div>
+                  <GhostButton onClick={() => deleteTodo(todo.id)} aria-label="Delete todo">
+                    <Trash size={15} />
+                  </GhostButton>
+                </div>
+              ))
+            ) : (
+              <EmptyState>No open todos.</EmptyState>
+            )}
+          </div>
+        </Panel>
+      </section>
+    </AppShell>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="border border-[#252a22] bg-[#080908] p-3">
+      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#697060]">
+        {label}
+      </p>
+      <p className="mt-2 text-3xl font-semibold tracking-[-0.05em]">{value}</p>
     </div>
   );
 }
